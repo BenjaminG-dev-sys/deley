@@ -1,0 +1,20 @@
+name: Reportar un error
+description: Algo no funciona como debería
+labels: [error]
+body:
+  - type: markdown
+    attributes:
+      value: "**No pegues datos reales**: quita RUC, cédulas, nombres, correos y claves de acceso. Nunca adjuntes tu archivo .p12 ni tu carpeta `data/`."
+  - type: textarea
+    id: pasos
+    attributes: { label: Qué hiciste y qué pasó, placeholder: "1. Creé una factura con…\n2. El SRI respondió…" }
+    validations: { required: true }
+  - type: input
+    id: codigo
+    attributes: { label: Código y mensaje del SRI, description: Si aplica, placeholder: "35 · ARCHIVO NO CUMPLE ESTRUCTURA XML" }
+  - type: dropdown
+    id: ambiente
+    attributes: { label: Ambiente, options: [Pruebas, Producción, Demo] }
+  - type: input
+    id: instalacion
+    attributes: { label: Cómo lo instalaste, placeholder: "Docker, Windows, VPS con Node 24…" }

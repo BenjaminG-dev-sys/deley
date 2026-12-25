@@ -1,0 +1,22 @@
+# Suma HTTPS automático con Caddy. Necesita un dominio que ya apunte a este servidor y los
+# puertos 80 y 443 abiertos. Con DOMINIO en el archivo .env:
+#   docker compose -f compose.yaml -f compose.https.yaml up -d
+services:
+  deley:
+    environment:
+      TRUST_PROXY: 1
+
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMINIO:?Escribe DOMINIO=facturas.tunegocio.ec en el archivo .env} --to deley:3000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificados:/data
+    depends_on:
+      - deley
+
+volumes:
+  certificados:

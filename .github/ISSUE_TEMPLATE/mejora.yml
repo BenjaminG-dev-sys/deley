@@ -1,0 +1,11 @@
+name: Proponer una mejora
+description: Algo que le serviría a tu negocio o proyecto
+labels: [mejora]
+body:
+  - type: textarea
+    id: necesidad
+    attributes: { label: Qué necesitas resolver, description: Cuéntanos la situación antes que la solución. }
+    validations: { required: true }
+  - type: input
+    id: norma
+    attributes: { label: Ficha técnica o resolución del SRI, description: Si es un requisito tributario, enlaza la fuente oficial. }

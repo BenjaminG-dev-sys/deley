@@ -1,0 +1,19 @@
+# Nombre fijo: si cambias de carpeta, Docker sigue encontrando tus datos.
+name: deley
+
+services:
+  deley:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Solo accesible desde este equipo. Para publicarlo usa un proxy con HTTPS (docs/INSTALACION.md).
+      - "127.0.0.1:3000:3000"
+    environment:
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      ADMIN_USER: ${ADMIN_USER:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - datos:/data
+
+volumes:
+  datos:

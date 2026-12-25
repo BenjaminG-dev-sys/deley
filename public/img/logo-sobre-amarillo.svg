@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="DeLey">
+  <path d="M20 12h34a4 4 0 0 1 4 4v40a4 4 0 0 1-4 4H20z" fill="#fff"/>
+  <path fill-rule="evenodd" d="M10 4h34a4 4 0 0 1 4 4v40a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4zm3.5 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" fill="#0B5D4B"/>
+  <path fill-rule="evenodd" d="M17 18h10a13.5 13.5 0 0 1 0 27H17zm6.5 6v15H27a7.5 7.5 0 0 0 0-15z" fill="#fff"/>
+</svg>

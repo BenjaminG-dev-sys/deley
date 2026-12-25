@@ -1,0 +1,14 @@
+name: Pedir ayuda
+description: No logras instalarlo, configurarlo o integrarlo
+labels: [pregunta]
+body:
+  - type: markdown
+    attributes:
+      value: "Mira antes la tabla de problemas frecuentes en `docs/INSTALACION.md`. **No pegues datos reales** ni adjuntes tu archivo .p12. Para dudas tributarias, consulta a tu contador o al SRI."
+  - type: textarea
+    id: duda
+    attributes: { label: Qué intentas hacer y dónde te quedaste }
+    validations: { required: true }
+  - type: input
+    id: instalacion
+    attributes: { label: Dónde lo instalas, placeholder: "Windows, Docker en un VPS, Raspberry Pi…" }

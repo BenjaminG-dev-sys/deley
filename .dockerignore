@@ -1,0 +1,12 @@
+node_modules
+data
+.env
+.git
+.github
+test
+docs/*
+!docs/API.md
+ejemplos
+anti-slop
+*.p12
+*.pfx
