@@ -154,6 +154,7 @@ async function emitirNotaCredito({ facturaId, items, motivo }, perfilPermitido, 
   if (!fac || (perfilPermitido && fac.perfilId !== perfilPermitido)) throw new Error('Factura no encontrada.');
   const perfil = perfilListo(fac.perfilId);
   if (fac.estado !== 'AUTORIZADO') throw new Error('Solo se pueden emitir notas de crédito sobre facturas autorizadas.');
+  if (fac.ambiente !== (perfil.emisor.ambiente === '2' ? '2' : '1')) throw new Error('Esta factura se emitió en otro ambiente del SRI, así que no admite una nota de crédito.');
   if (!limpiar(motivo)) throw errorCampo('motivo', 'Indica el motivo de la nota de crédito.');
   const lineas = (items || []).map(i => {
     const orig = fac.calc.items[i.indice];

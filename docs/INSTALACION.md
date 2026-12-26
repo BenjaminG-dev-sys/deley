@@ -10,7 +10,7 @@
 
 ## En tu computadora
 
-Con `iniciar.bat` (Windows) o `npm start` la app queda en http://localhost:3000. Mientras la ventana esté cerrada no se reintentan los envíos pendientes al SRI.
+Con `iniciar.bat` (Windows) o `npm start` la app queda en http://localhost:3000. Al crear tu usuario se abre una guía de seis pasos que configura todo, desde tu logo hasta el paso a producción. Mientras la ventana esté cerrada no se reintentan los envíos pendientes al SRI.
 
 ## En un servidor, con HTTPS
 

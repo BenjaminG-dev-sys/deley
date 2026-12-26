@@ -26,6 +26,7 @@ DeLey hace con las facturas electrónicas lo que antes hacías a mano en el talo
 - **Correo automático** al cliente con el PDF y el XML, desde tu propio buzón.
 - **Reintentos:** si el SRI no responde, el comprobante queda pendiente y se vuelve a intentar cada 2 minutos hasta por 72 horas.
 - **Varios negocios** en una instalación, cada uno con su RUC, firma, numeración y usuarios.
+- **Guía de inicio:** seis pasos que te llevan desde tu logo hasta la primera factura real.
 - Clientes, productos, panel de ventas e historial.
 
 ## Capturas
@@ -83,14 +84,18 @@ npm start
 
 Abre http://localhost:3000, escribe el nombre y el color de tu negocio y crea tu usuario. Para dejarlo en internet con HTTPS y respaldos, sigue la [guía de instalación](docs/INSTALACION.md).
 
-### Antes de tu primera factura
+### Configúralo paso a paso
 
-1. **Identidad y logo:** sube tu logo y mira el PDF al instante.
-2. **Datos del emisor:** RUC, razón social y dirección, tal como constan en el SRI.
+Al crear tu usuario se abre la guía de inicio. Puedes dejarla a medias y seguir después desde el panel.
+
+![Guía de inicio de DeLey en el paso de los datos del RUC](docs/img/guia.jpg)
+
+1. **Tu marca:** nombre, color y logo.
+2. **Datos del RUC:** razón social, dirección y serie, tal como constan en el SRI.
 3. **Firma electrónica:** tu archivo `.p12` y su contraseña.
-4. **Correo de salida:** el buzón desde el que escribirás a tus clientes.
-5. **Pruebas:** emite en el ambiente de pruebas hasta que todo salga AUTORIZADO.
-6. **Producción:** habilítate en SRI en línea y cambia el ambiente.
+4. **Correo de salida** (opcional): el buzón desde el que escribirás a tus clientes. Se prueba antes de guardarlo.
+5. **Factura de prueba:** se emite con un clic en el ambiente de pruebas del SRI. Primero habilítate en pruebas en SRI en línea.
+6. **Producción:** cuando el SRI te habilite, indica desde qué número sigues y empieza a facturar.
 
 ## Factura desde tu sistema
 

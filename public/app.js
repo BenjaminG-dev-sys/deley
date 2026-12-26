@@ -396,7 +396,7 @@ function montarLogin(registro) {
       grabar(K('token'), r.token); grabar(K('usuario'), r.usuario);
       if (registro) {
         await cargarSesion();
-        location.hash = `#/config?tab=perfiles&id=${S.perfilId}&sec=identidad`;
+        location.hash = '#/inicio?paso=marca';
       } else if (!location.hash) location.hash = '#/panel';
       render();
     } catch (err) {
@@ -413,7 +413,8 @@ const RUTAS = {
   comprobantes: { titulo: 'Comprobantes', icono: 'docs', vista: vistaComprobantes },
   clientes: { titulo: 'Clientes', icono: 'clientes', vista: vistaClientes },
   productos: { titulo: 'Productos y servicios', icono: 'productos', vista: vistaProductos },
-  config: { titulo: 'Configuración', icono: 'config', vista: vistaConfig }
+  config: { titulo: 'Configuración', icono: 'config', vista: vistaConfig },
+  inicio: { titulo: 'Guía de inicio', vista: vistaInicio } // se abre desde el panel, no desde el menú
 };
 const tituloRuta = r => r === 'config' && !esAdmin() ? 'Mi cuenta' : RUTAS[r].titulo;
 
@@ -540,18 +541,18 @@ function tarjetaPendientes({ total, lista }) {
     ${total > lista.length ? `<p class="pend-mas mini">Se muestran ${lista.length} de ${total}. <a href="#/comprobantes">Ver todos los comprobantes</a></p>` : ''}</section>`;
 }
 
-function tarjetaPreparacion(ck, pf) {
-  const enlacePerfil = sec => `#/config?tab=perfiles&id=${pf.id}&sec=${sec}`;
+function tarjetaPreparacion(ck) {
   const dias = ck.firmaVence ? Math.ceil((new Date(ck.firmaVence) - Date.now()) / 864e5) : null;
   const faltan = [
-    !ck.emisor && ['Completa los datos del emisor', 'Falta el RUC, la razón social o la dirección.', enlacePerfil('emisor')],
-    !ck.firma && ['Sube la firma electrónica', 'Sin el certificado .p12 no se puede emitir.', enlacePerfil('firma')],
-    ck.firma && dias !== null && dias <= 30 && [dias > 0 ? `La firma vence en ${dias} día${dias === 1 ? '' : 's'}` : 'La firma está vencida', 'Renuévala con tu entidad y sube el archivo nuevo.', enlacePerfil('firma')],
-    !ck.smtp && ['Configura el correo de salida', 'Hasta entonces, el PDF y el XML no llegan solos al cliente.', '#/config?tab=correo'],
-    ck.ambiente !== '2' && ['Pasa a producción', 'Estás en pruebas: nada de lo que emitas tiene validez tributaria.', enlacePerfil('emisor')]
+    !ck.emisor && ['Completa los datos del emisor', 'Falta el RUC, la razón social o la dirección.', '#/inicio?paso=datos'],
+    !ck.firma && ['Sube la firma electrónica', 'Sin el certificado .p12 no se puede emitir.', '#/inicio?paso=firma'],
+    ck.firma && dias !== null && dias <= 30 && [dias > 0 ? `La firma vence en ${dias} día${dias === 1 ? '' : 's'}` : 'La firma está vencida', 'Renuévala con tu entidad y sube el archivo nuevo.', '#/inicio?paso=firma'],
+    !ck.smtp && ['Configura el correo de salida', 'Hasta entonces, el PDF y el XML no llegan solos al cliente.', '#/inicio?paso=correo'],
+    ck.emisor && ck.firma && !ck.prueba && ck.ambiente !== '2' && ['Emite una factura de prueba', 'Confirma que tus datos y tu firma funcionan con el SRI.', '#/inicio?paso=prueba'],
+    ck.ambiente !== '2' && ['Pasa a producción', 'Estás en pruebas: nada de lo que emitas tiene validez tributaria.', '#/inicio?paso=produccion']
   ].filter(Boolean);
   if (!faltan.length) return '';
-  return `<section class="card"><div class="card-head"><h2>Te falta configurar</h2></div>
+  return `<section class="card"><div class="card-head"><h2>Te falta configurar</h2>${esAdmin() ? '<a href="#/inicio" class="enlace-sm">Seguir la guía</a>' : ''}</div>
     <ul class="faltantes">${faltan.map(([t, s, url]) => `<li><div><b>${t}</b><small>${s}</small></div>${esAdmin() ? `<a class="btn btn-sm" href="${url}" aria-label="Configurar: ${t}">Configurar</a>` : '<span class="mini">Pide al administrador</span>'}</li>`).join('')}</ul></section>`;
 }
 
@@ -585,7 +586,7 @@ async function vistaPanel(v) {
     if (!vigente()) return;
     v.innerHTML = `
       <div class="panel-arriba">
-        <div class="pila">${tarjetaPendientes(d.porResolver)}${tarjetaPreparacion(d.checklist, perfilActivo())}</div>
+        <div class="pila">${tarjetaPendientes(d.porResolver)}${tarjetaPreparacion(d.checklist)}</div>
         ${talonDelMes(d)}
       </div>
       <section class="card">
@@ -603,7 +604,7 @@ function tablaComprobantes(lista, conPerfil) {
   const correo = c => c.correo?.enviado ? marcaEstado('ok', 'check', 'Enviado') : c.correo?.error ? marcaEstado('bad', 'alerta', 'Falló') : '<span class="estado gris">Sin enviar</span>';
   return `<div class="tabla-wrap"><table class="tabla apilable"><thead><tr><th scope="col">Comprobante</th>${conPerfil ? '<th scope="col">Perfil</th>' : ''}<th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col" class="num">Total</th><th scope="col">Estado</th><th scope="col">Correo</th></tr></thead><tbody>
     ${lista.map(c => `<tr class="clic" data-id="${c.id}">
-      <td class="principal"><button type="button" class="enlace-doc" data-ver="${c.id}" aria-label="Abrir ${nombreTipo(c.tipo).toLowerCase()} ${h(c.numero)}"><span class="mono">${h(c.numero)}</span></button><small>${nombreTipo(c.tipo)}</small></td>
+      <td class="principal"><button type="button" class="enlace-doc" data-ver="${c.id}" aria-label="Abrir ${nombreTipo(c.tipo).toLowerCase()} ${h(c.numero)}"><span class="mono">${h(c.numero)}</span></button><small>${nombreTipo(c.tipo)}${c.ambiente !== '2' && perfilActivo()?.ambiente === '2' ? ' de prueba' : ''}</small></td>
       ${conPerfil ? `<td data-l="Perfil">${h(c.perfilNombre)}</td>` : ''}
       <td data-l="Fecha" class="corta">${fecha(c.fechaEmision)}</td>
       <td data-l="Cliente"><div>${h(c.cliente.razonSocial)}</div><div class="mini">${h(c.cliente.identificacion)}</div></td>
@@ -667,7 +668,7 @@ async function vistaNueva(v) {
   const pf = perfilActivo();
   const opt = (lista, sel, corto = {}) => lista.map(o => `<option value="${o.codigo}" ${String(sel) === o.codigo ? 'selected' : ''}>${h(corto[o.codigo] || o.nombre)}</option>`).join('');
   v.innerHTML = `
-    ${pf.listo ? '' : `<div class="aviso warn aviso-pagina">${ic('alerta')}<span>El perfil <b>${h(pf.nombre)}</b> aún no puede emitir: ${esAdmin() ? `<a href="#/config?tab=perfiles&id=${pf.id}&sec=emisor">completa los datos del emisor y sube su firma</a>` : 'pide al administrador que complete el emisor y la firma'}. Mientras tanto puedes preparar la factura y ver la vista previa.</span></div>`}
+    ${pf.listo ? '' : `<div class="aviso warn aviso-pagina">${ic('alerta')}<span>El perfil <b>${h(pf.nombre)}</b> aún no puede emitir: ${esAdmin() ? `<a href="#/inicio">completa los datos del emisor y sube su firma</a>` : 'pide al administrador que complete el emisor y la firma'}. Mientras tanto puedes preparar la factura y ver la vista previa.</span></div>`}
     ${sinCatalogo ? `<div class="aviso bad aviso-pagina" role="alert">${ic('alerta')}<span>No se cargaron tus clientes ni tus productos, así que la búsqueda no los sugerirá. ${h(sinCatalogo)} <button class="enlace" type="button" id="btn-recatalogo">Reintentar</button></span></div>` : ''}
     <div class="factura-layout">
       <div class="pila">
@@ -1118,14 +1119,287 @@ function formProducto(p, alGuardar) {
 
 // Valores de cada proveedor. {dominio} se reemplaza por el del usuario SMTP que escribas.
 const PRESETS_SMTP = {
-  hostinger: { host: 'smtp.hostinger.com', port: 465, secure: true, nota: 'Hostinger Email: el usuario es el correo completo y la contraseña es la del buzón, que se crea en hPanel, sección Correos.' },
-  workspace: { host: 'smtp.gmail.com', port: 465, secure: true, nota: 'Google Workspace o Gmail: activa la verificación en 2 pasos y crea una contraseña de aplicación.' },
-  m365: { host: 'smtp.office365.com', port: 587, secure: false, nota: 'Microsoft 365: habilita "SMTP autenticado" para el buzón en el centro de administración.' },
-  zoho: { host: 'smtp.zoho.com', port: 465, secure: true, nota: 'Zoho Mail: usa smtppro.zoho.com si tu cuenta es de pago con dominio propio.' },
-  ses: { host: 'email-smtp.us-east-1.amazonaws.com', port: 465, secure: true, nota: 'Amazon SES: verifica tu dominio, usa las credenciales SMTP (no las de la consola) y cambia la región del servidor si no es us-east-1.' },
-  brevo: { host: 'smtp-relay.brevo.com', port: 587, secure: false, nota: 'Brevo: usa tu usuario SMTP y la clave SMTP que se genera en su panel.' },
-  cpanel: { host: 'mail.{dominio}', port: 465, secure: true, nota: 'Hosting con cPanel: el servidor suele ser mail. seguido de tu dominio, y el usuario es el correo completo creado en el hosting.' }
+  hostinger: { nombre: 'Hostinger', host: 'smtp.hostinger.com', port: 465, secure: true, nota: 'Hostinger Email: el usuario es el correo completo y la contraseña es la del buzón, que se crea en hPanel, sección Correos.' },
+  workspace: { nombre: 'Google Workspace o Gmail', host: 'smtp.gmail.com', port: 465, secure: true, nota: 'Google Workspace o Gmail: activa la verificación en 2 pasos y crea una contraseña de aplicación.' },
+  m365: { nombre: 'Microsoft 365', host: 'smtp.office365.com', port: 587, secure: false, nota: 'Microsoft 365: habilita "SMTP autenticado" para el buzón en el centro de administración.' },
+  zoho: { nombre: 'Zoho', host: 'smtp.zoho.com', port: 465, secure: true, nota: 'Zoho Mail: usa smtppro.zoho.com si tu cuenta es de pago con dominio propio.' },
+  ses: { nombre: 'Amazon SES', host: 'email-smtp.us-east-1.amazonaws.com', port: 465, secure: true, nota: 'Amazon SES: verifica tu dominio, usa las credenciales SMTP (no las de la consola) y cambia la región del servidor si no es us-east-1.' },
+  brevo: { nombre: 'Brevo', host: 'smtp-relay.brevo.com', port: 587, secure: false, nota: 'Brevo: usa tu usuario SMTP y la clave SMTP que se genera en su panel.' },
+  cpanel: { nombre: 'cPanel', host: 'mail.{dominio}', port: 465, secure: true, nota: 'Hosting con cPanel: el servidor suele ser mail. seguido de tu dominio, y el usuario es el correo completo creado en el hosting.' }
 };
+
+const chipsSmtp = () => `<p class="rotulo" id="sm-prov">Rellenar con los datos de:</p>
+      <div class="chips" role="group" aria-labelledby="sm-prov">${Object.entries(PRESETS_SMTP).map(([k, x]) => `<button class="chip" data-preset="${k}" type="button" aria-pressed="false">${x.nombre}</button>`).join('')}</div>
+      <div id="nota-preset" role="status"></div>`;
+
+function enlazarPresets(caja, f) {
+  const ponerServidor = pr => {
+    const dominio = (f.user.value.split('@')[1] || '').trim();
+    f.host.value = pr.host.includes('{dominio}') ? (dominio ? pr.host.replace('{dominio}', dominio) : '') : pr.host;
+  };
+  let elegido = null;
+  $$('[data-preset]', caja).forEach(b => b.addEventListener('click', () => {
+    elegido = PRESETS_SMTP[b.dataset.preset];
+    ponerServidor(elegido);
+    f.port.value = elegido.port;
+    if (f.secure) f.secure.checked = elegido.secure;
+    $$('[data-preset]', caja).forEach(x => { x.classList.toggle('activo', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    $('#nota-preset').innerHTML = `<div class="aviso info">${ic('info')}<span>${h(elegido.nota)}</span></div>`;
+  }));
+  // cPanel depende del dominio del usuario, que puede escribirse después de elegirlo.
+  f.user.addEventListener('change', () => { if (elegido?.host.includes('{dominio}') && !f.host.value) ponerServidor(elegido); });
+}
+
+// ================= Guía de inicio =================
+// Lleva de la instalación a la primera factura real, un paso por pantalla. No guarda su propio avance:
+// lo deduce de lo que ya está configurado, así que se puede dejar a medias y retomarla desde el panel.
+const PASOS = {
+  marca: 'Tu marca',
+  datos: 'Datos del RUC',
+  firma: 'Firma electrónica',
+  correo: 'Correo de salida',
+  prueba: 'Factura de prueba',
+  produccion: 'Producción'
+};
+const SIN_CORREO = K('guia_sin_correo');
+let enfocarPaso = false;
+
+function irAPaso(paso) {
+  enfocarPaso = true;
+  const destino = `#/inicio?paso=${paso}`;
+  if (location.hash === destino) enrutar(); else location.hash = destino;
+}
+// Al guardar se pasa a lo primero que falte después de este paso; si no queda nada, al cierre.
+function siguientePaso(actual, hechos) {
+  const claves = Object.keys(PASOS);
+  irAPaso(claves.slice(claves.indexOf(actual) + 1).find(k => !hechos[k]) || claves.find(k => k !== actual && !hechos[k]) || 'listo');
+}
+
+async function vistaInicio(v) {
+  if (!esAdmin()) { location.replace('#/panel'); return; }
+  const vigente = enPantalla();
+  v.innerHTML = cargando('la guía');
+  let p, ck, smtp;
+  try {
+    const [perfil, panel, config] = await Promise.all([api('GET', `/api/perfiles/${S.perfilId}`), api('GET', '/api/panel'), api('GET', '/api/config')]);
+    p = perfil; ck = panel.checklist; smtp = config.smtp;
+  } catch (e) { if (vigente()) mostrarFalla(v, 'la guía', e, () => vistaInicio(v)); return; }
+  if (!vigente()) return;
+
+  const enProduccion = ck.ambiente === '2';
+  const hechos = {
+    marca: p.tieneLogo || !!p.colores.primario || p.nombre !== 'Mi negocio',
+    datos: ck.emisor,
+    firma: ck.firma && !(new Date(ck.firmaVence) < new Date()),
+    correo: ck.smtp || leer(SIN_CORREO) === '1',
+    prueba: ck.prueba || enProduccion,
+    produccion: enProduccion
+  };
+  const claves = Object.keys(PASOS);
+  const pedido = parametros().get('paso');
+  const paso = PASOS[pedido] || pedido === 'listo' ? pedido : claves.find(k => !hechos[k]) || 'listo';
+  const n = claves.indexOf(paso);
+
+  v.innerHTML = `<div class="inicio">
+    <nav class="inicio-pasos" aria-label="Pasos de la guía"><ol>${claves.map((k, i) => `<li><a href="#/inicio?paso=${k}"${k === paso ? ' class="activo" aria-current="step"' : ''}>
+      <span class="paso${hechos[k] ? ' hecho' : ''}">${hechos[k] ? ic('check') : i + 1}</span>
+      <span class="inicio-nombre">${PASOS[k]}${k === 'correo' ? '<small>Opcional</small>' : ''}</span>${hechos[k] ? '<span class="oculto">, completado</span>' : ''}</a></li>`).join('')}</ol></nav>
+    <section class="talon inicio-hoja" aria-labelledby="in-titulo"><div class="talon-lomo"></div><div class="talon-hoja">
+      <div class="inicio-cabeza"><h2 id="in-titulo" tabindex="-1">${paso === 'listo' ? 'Todo listo para facturar' : PASOS[paso]}</h2>${n < 0 ? '' : `<span class="mini">Paso ${n + 1} de ${claves.length}</span>`}</div>
+      <div id="in-cuerpo"></div>
+    </div></section>
+  </div>`;
+  $('.inicio-pasos').addEventListener('click', e => { if (e.target.closest('a')) enfocarPaso = true; });
+  const pasos = { marca: pasoMarca, datos: pasoDatos, firma: pasoFirma, correo: pasoCorreo, prueba: pasoPrueba, produccion: pasoProduccion, listo: pasoListo };
+  pasos[paso]({
+    caja: $('#in-cuerpo'), p, ck, smtp, hechos, enProduccion,
+    atras: n > 0 ? `<a class="btn btn-fantasma inicio-atras" href="#/inicio?paso=${claves[n - 1]}">${ic('atras')}Atrás</a>` : '',
+    seguir: () => siguientePaso(paso, hechos)
+  });
+  if (enfocarPaso) { enfocarPaso = false; $('#in-titulo').focus({ preventScroll: true }); }
+}
+
+// Envía el formulario de un paso: bloquea el botón, muestra el error junto a su campo y avanza si salió bien.
+function alGuardarPaso(caja, texto, guardar, seguir) {
+  $('form', caja).addEventListener('submit', async e => {
+    const btn = $('#in-seguir'), vigente = enPantalla();
+    limpiarErrores(caja);
+    ocupado(btn, true, texto);
+    try {
+      if (await guardar(e.target, Object.fromEntries(new FormData(e.target))) === false) return ocupado(btn, false);
+      await refrescarSesion();
+      if (vigente()) seguir();
+    } catch (err) { if (vigente()) { ocupado(btn, false); mostrarError(err, caja); } }
+  });
+}
+const pieDePaso = (atras, texto, extra = '') => `<div class="fila-acciones">${atras}${extra}<button class="btn btn-primario" type="submit" form="f-inicio" id="in-seguir">${texto}</button></div>`;
+const enlacePaso = (paso, texto) => `<a href="#/inicio?paso=${paso}">${texto}</a>`;
+
+function pasoMarca({ caja, p, atras, seguir }) {
+  caja.innerHTML = `<p class="tenue texto-ayuda">Así te reconocerán tus clientes en la factura en PDF y en el correo. Puedes cambiarlo cuando quieras.</p>
+    <form id="f-inicio" novalidate class="form-grid obligatorios">
+      <div class="campo c6"><label for="in-nombre">Nombre del negocio</label><input class="input" id="in-nombre" name="nombre" value="${h(p.nombre)}" maxlength="60" autocomplete="organization" required></div>
+      ${campoColor('primario', 'Color del negocio', p.colores.primario, '')}
+      <div class="campo c12"><label for="in-logo">Logo</label>
+        ${p.tieneLogo ? `<div class="preview-logo inicio-logo">${imgLogo({ ...p, _v: Date.now() }, `Logo actual de ${p.nombre}`)}</div>` : ''}
+        <input class="input" type="file" id="in-logo" accept="image/png,image/jpeg"><span class="ayuda">Opcional. PNG o JPG de hasta 2 MB, mejor si es horizontal.</span></div>
+    </form>${pieDePaso(atras, 'Guardar y continuar')}`;
+  enlazarColores(caja);
+  alGuardarPaso(caja, 'Guardando…', async (f, d) => {
+    await api('PUT', `/api/perfiles/${p.id}`, { nombre: d.nombre, colores: { primario: d.primario } });
+    const logo = $('#in-logo').files[0];
+    if (!logo) return;
+    try { await api('POST', `/api/perfiles/${p.id}/logo`, { imagenBase64: await leerArchivo(logo) }); }
+    catch (e) { marcarCampo($('#in-logo'), e.message); return false; }
+  }, seguir);
+}
+
+function pasoDatos({ caja, p, atras, seguir }) {
+  const e = p.emisor;
+  const op = (v, actual, texto = v) => `<option value="${h(v)}" ${v === actual ? 'selected' : ''}>${h(texto)}</option>`;
+  caja.innerHTML = `<p class="tenue texto-ayuda">Cópialos tal como constan en tu certificado de RUC.</p>
+    <form id="f-inicio" novalidate class="form-grid obligatorios">
+      <div class="campo c5"><label for="in-ruc">RUC</label><input class="input mono" id="in-ruc" name="ruc" value="${h(e.ruc)}" maxlength="13" inputmode="numeric" required></div>
+      <div class="campo c7"><label for="in-razon">Razón social</label><input class="input" id="in-razon" name="razonSocial" value="${h(e.razonSocial)}" required><span class="ayuda">Si eres persona natural, tus apellidos y nombres.</span></div>
+      <div class="campo c12"><label for="in-dir">Dirección matriz</label><input class="input" id="in-dir" name="dirMatriz" value="${h(e.dirMatriz)}" required></div>
+      <div class="campo c6"><label for="in-estab">Establecimiento</label><input class="input mono" id="in-estab" name="estab" value="${h(e.estab)}" maxlength="3" inputmode="numeric" required></div>
+      <div class="campo c6"><label for="in-pto">Punto de emisión</label><input class="input mono" id="in-pto" name="ptoEmi" value="${h(e.ptoEmi)}" maxlength="3" inputmode="numeric" required></div>
+      <div class="campo c6"><label for="in-conta">¿Obligado a llevar contabilidad?</label><select class="input" id="in-conta" name="obligadoContabilidad">${op('NO', e.obligadoContabilidad, 'No')}${op('SI', e.obligadoContabilidad, 'Sí')}</select></div>
+      <div class="campo c6"><label for="in-rimpe">Régimen RIMPE</label><select class="input" id="in-rimpe" name="rimpe">${S.catalogos.rimpe.map(r => op(r, e.rimpe, r || 'No aplica (régimen general)')).join('')}</select></div>
+      <p class="mini c12 nota-obligatorio">Si tienes un solo local, el establecimiento y el punto de emisión suelen ser 001. ¿Eres contribuyente especial o agente de retención? Agrégalo en <a href="#/config?tab=perfiles&id=${p.id}&sec=emisor">Datos del emisor</a>.</p>
+    </form>${pieDePaso(atras, 'Guardar y continuar')}`;
+  alGuardarPaso(caja, 'Guardando…', async (f, d) => {
+    const falta = !/^\d{13}$/.test(d.ruc.replace(/\D/g, '')) ? [f.ruc, 'El RUC tiene 13 dígitos.']
+      : !d.razonSocial.trim() ? [f.razonSocial, 'Escribe la razón social.']
+      : !d.dirMatriz.trim() ? [f.dirMatriz, 'Escribe la dirección.'] : null;
+    if (falta) { marcarCampo(...falta); return false; }
+    await api('PUT', `/api/perfiles/${p.id}`, { emisor: d });
+  }, seguir);
+}
+
+function pasoFirma({ caja, p, hechos, atras, seguir }) {
+  const f = p.firma;
+  caja.innerHTML = `<p class="tenue texto-ayuda">Es el archivo .p12 o .pfx que te entregó la entidad que emitió tu firma, con la contraseña que elegiste. Se guarda solo en este servidor.</p>
+    ${f.cargada ? `<div class="aviso ${hechos.firma ? 'ok' : 'bad'} aviso-pagina">${ic(hechos.firma ? 'check' : 'alerta')}<span>Firma de <b>${h(f.titular)}</b>, ${hechos.firma ? 'vigente hasta el' : 'vencida el'} ${fecha(f.validoHasta)}. ${hechos.firma ? 'Sube otro archivo solo si quieres cambiarla.' : 'Sube el archivo nuevo.'}</span></div>` : ''}
+    <form id="f-inicio" novalidate class="form-grid">
+      <div class="campo c6"><label for="in-p12">Archivo de la firma</label><input class="input" type="file" id="in-p12" name="archivo" accept=".p12,.pfx"></div>
+      <div class="campo c6"><label for="in-p12clave">Contraseña de la firma</label><input class="input" type="password" id="in-p12clave" name="password" autocomplete="off"></div>
+    </form>${pieDePaso(atras, hechos.firma ? 'Continuar' : 'Validar y continuar')}`;
+  alGuardarPaso(caja, 'Validando…', async (form, d) => {
+    const archivo = $('#in-p12').files[0];
+    if (!archivo && hechos.firma) return;
+    if (!archivo) { marcarCampo($('#in-p12'), 'Selecciona el archivo .p12 o .pfx de tu firma.'); return false; }
+    await api('POST', `/api/perfiles/${p.id}/firma`, { archivoBase64: await leerArchivo(archivo), password: d.password });
+  }, seguir);
+}
+
+function pasoCorreo({ caja, smtp: s, ck, atras, seguir }) {
+  caja.innerHTML = `<p class="tenue texto-ayuda">El PDF y el XML le llegarán a tu cliente desde este buzón en cuanto el SRI autorice la factura. Si lo dejas para después, podrás descargarlos y enviarlos tú.</p>
+    ${chipsSmtp()}
+    <form id="f-inicio" class="form-grid espacio-arriba obligatorios" novalidate>
+      <div class="campo c6"><label for="in-user">Usuario</label><input class="input" id="in-user" name="user" value="${h(s.user)}" autocomplete="off" placeholder="facturacion@tudominio.com" required></div>
+      <div class="campo c6"><label for="in-pass">Contraseña</label><input class="input" id="in-pass" name="pass" type="password" autocomplete="new-password" placeholder="${s.tienePass ? 'Guardada. Escribe para cambiarla' : ''}" ${s.tienePass ? '' : 'required'}></div>
+      <div class="campo c8"><label for="in-host">Servidor SMTP</label><input class="input" id="in-host" name="host" value="${h(s.host)}" required></div>
+      <div class="campo c4"><label for="in-port">Puerto</label><input class="input" id="in-port" name="port" type="number" value="${h(s.port)}" required></div>
+      <div class="campo c12"><label for="in-para">Enviar una prueba a</label><input class="input" id="in-para" name="para" type="email" autocomplete="email" placeholder="Un correo tuyo que puedas revisar" required></div>
+    </form>${pieDePaso(atras, 'Probar y guardar', `<button class="btn" type="button" id="in-saltar">${ck.smtp ? 'Continuar sin cambios' : 'Saltar por ahora'}</button>`)}`;
+  enlazarPresets(caja, $('#f-inicio'));
+  $('#in-saltar').addEventListener('click', () => { if (!ck.smtp) grabar(SIN_CORREO, '1'); seguir(); });
+  alGuardarPaso(caja, 'Enviando la prueba…', async (f, d) => {
+    const falta = [[f.user, 'Escribe el usuario del buzón.'], !s.tienePass && [f.pass, 'Escribe la contraseña.'], [f.host, 'Escribe el servidor o elige tu proveedor arriba.'], [f.para, 'Escribe el correo que recibirá la prueba.']].find(x => x && !x[0].value.trim());
+    if (falta) { marcarCampo(...falta); return false; }
+    const { para, ...smtp } = d;
+    smtp.secure = Number(d.port) === 465;
+    // Primero se prueba y solo se guarda si el correo salió.
+    await api('POST', '/api/config/smtp/probar', { para, smtp });
+    await api('PUT', '/api/config', { smtp });
+    toast(`Prueba enviada. Revisa la bandeja de ${para}`, 'ok');
+  }, seguir);
+}
+
+function faltaParaEmitir(hechos) {
+  const falta = ['datos', 'firma'].filter(k => !hechos[k]);
+  return falta.length ? `<div class="aviso warn">${ic('alerta')}<span>Antes completa: ${falta.map(k => enlacePaso(k, PASOS[k])).join(' y ')}.</span></div>` : '';
+}
+
+function pasoPrueba({ caja, p, ck, hechos, enProduccion, atras, seguir }) {
+  const falta = faltaParaEmitir(hechos);
+  const continuar = primario => `<button class="btn${primario ? ' btn-primario' : ''}" type="button" id="in-continuar">Continuar</button>`;
+  caja.innerHTML = enProduccion
+    ? `<p class="tenue texto-ayuda">Este negocio ya está en producción, así que no hace falta una factura de prueba.</p><div class="fila-acciones">${atras}${continuar(true)}</div>`
+    : `<p class="tenue texto-ayuda">Emite una factura de $1,00 más IVA a consumidor final en el ambiente de pruebas del SRI. No tiene validez tributaria y confirma que tus datos y tu firma funcionan.</p>
+      <p class="tenue texto-ayuda">El SRI pide que primero te habilites en pruebas: en SRI en línea, entra a Facturación electrónica.</p>
+      ${falta}<div id="in-resultado" role="status">${ck.prueba && !falta ? `<div class="aviso ok">${ic('check')}<span>Ya tienes una factura de prueba autorizada.</span></div>` : ''}</div>
+      <div class="fila-acciones">${atras}${ck.prueba ? '' : `<button class="btn" type="button" id="in-continuar">Saltar por ahora</button>`}<button class="btn${ck.prueba ? '' : ' btn-primario'}" type="button" id="in-emitir" ${falta ? 'disabled' : ''}>${ic('firma')}${ck.prueba ? 'Emitir otra' : 'Emitir factura de prueba'}</button>${ck.prueba ? continuar(true) : ''}</div>`;
+  $('#in-continuar').addEventListener('click', seguir);
+  $('#in-emitir')?.addEventListener('click', async e => {
+    const btn = e.currentTarget, vigente = enPantalla(), caja = $('#in-resultado');
+    ocupado(btn, true, 'Firmando y enviando…');
+    caja.innerHTML = '';
+    try {
+      const c = await api('POST', `/api/perfiles/${p.id}/factura-prueba`);
+      if (!vigente()) return;
+      const ok = c.estado === 'AUTORIZADO', espera = ['FIRMADO', 'RECIBIDA', 'EN PROCESO'].includes(c.estado);
+      caja.innerHTML = `<div class="aviso ${ok ? 'ok' : espera ? 'warn' : 'bad'}">${ic(ok ? 'check' : 'alerta')}<span>${ok ? `El SRI autorizó la factura de prueba <b>${h(c.numero)}</b>. <button class="enlace" type="button" id="in-pdf">Abrir el PDF</button>`
+        : espera ? `La factura <b>${h(c.numero)}</b> está firmada, pero el SRI todavía no responde. Se reintenta sola cada 2 minutos: puedes seguir y ver el resultado en <a href="#/comprobantes">Comprobantes</a>.${c.ultimoError ? `<br><small>${h(c.ultimoError)}</small>` : ''}`
+        : 'El SRI devolvió la factura. Corrige lo que indica abajo y emite otra.'}</span></div>${ok ? '' : mensajesSRI(c.mensajes)}`;
+      $('#in-pdf')?.addEventListener('click', () => abrirConToken(`/api/comprobantes/${c.id}/pdf`));
+      ocupado(btn, false);
+      if (ok || espera) {
+        btn.remove();
+        const sig = $('#in-continuar');
+        sig.textContent = 'Continuar';
+        sig.classList.add('btn-primario');
+        sig.focus({ preventScroll: true });
+      }
+      if (ok) hechos.prueba = true;
+    } catch (err) { if (vigente()) { ocupado(btn, false); caja.innerHTML = `<div class="aviso bad">${ic('alerta')}<span>${h(err.message)}</span></div>`; } }
+  });
+}
+
+function pasoProduccion({ caja, p, hechos, enProduccion, atras }) {
+  const seguir = () => irAPaso('listo');
+  if (enProduccion) {
+    caja.innerHTML = `<div class="aviso ok">${ic('check')}<span>Este negocio ya emite facturas con validez tributaria.</span></div><div class="fila-acciones">${atras}<button class="btn btn-primario" type="button" id="in-continuar">Continuar</button></div>`;
+    $('#in-continuar').addEventListener('click', seguir);
+    return;
+  }
+  const falta = faltaParaEmitir(hechos);
+  caja.innerHTML = `<p class="tenue texto-ayuda">Desde aquí, cada factura que emitas será real. Antes, solicita la emisión en producción en SRI en línea, dentro de Facturación electrónica.</p>
+    ${falta || (hechos.prueba ? '' : `<div class="aviso info">${ic('info')}<span>Aún no tienes una factura de prueba autorizada. Conviene ${enlacePaso('prueba', 'emitir una')} antes.</span></div>`)}
+    <form id="f-inicio" novalidate class="form-grid espacio-arriba">
+      ${p.serieEnProduccion ? '' : `<div class="campo c12"><label for="in-previas">¿Ya emitiste facturas electrónicas reales con la serie ${h(p.serie)}?</label><select class="input" id="in-previas" name="previas"><option value="">Elige una opción</option><option value="no">No, estas serán las primeras</option><option value="si">Sí, con otro sistema</option></select><span class="ayuda">Define desde qué número sigue la numeración. Las facturas de prueba no cuentan.</span></div>
+      <div class="campo c6" data-previas hidden><label for="in-ult01">Número de la última factura</label><input class="input mono" id="in-ult01" name="ult01" type="number" min="1" inputmode="numeric" placeholder="Ej.: 152"></div>
+      <div class="campo c6" data-previas hidden><label for="in-ult04">Número de la última nota de crédito</label><input class="input mono" id="in-ult04" name="ult04" type="number" min="0" inputmode="numeric" placeholder="0 si no tienes"></div>`}
+      <div class="campo c12"><label class="switch"><input type="checkbox" id="in-habilitado" name="habilitado"> El SRI ya me habilitó en producción</label></div>
+    </form>${pieDePaso(atras, 'Pasar a producción', '<a class="btn" href="#/panel">Seguir en pruebas</a>')}`;
+  $('#in-seguir').disabled = !!falta;
+  const previas = $('#in-previas');
+  previas?.addEventListener('change', () => $$('[data-previas]', caja).forEach(c => { c.hidden = previas.value !== 'si'; }));
+  alGuardarPaso(caja, 'Guardando…', async (f, d) => {
+    const u01 = Number(d.ult01), u04 = Number(d.ult04 || 0);
+    const mal = previas && !d.previas ? [previas, 'Elige una opción.']
+      : d.previas === 'si' && !(Number.isInteger(u01) && u01 > 0) ? [f.ult01, 'Escribe el número, sin la serie.']
+      : d.previas === 'si' && !(Number.isInteger(u04) && u04 >= 0) ? [f.ult04, 'Escribe el número, sin la serie.']
+      : !f.habilitado.checked ? [f.habilitado, 'Confírmalo para continuar. Sin esa habilitación, el SRI rechaza las facturas.'] : null;
+    if (mal) { marcarCampo(...mal); return false; }
+    await api('PUT', `/api/perfiles/${p.id}`, {
+      emisor: { ambiente: '2' },
+      ...(previas ? { secuenciales: d.previas === 'si' ? { '01': u01, '04': u04 } : { '01': 0, '04': 0 } } : {})
+    });
+  }, seguir);
+}
+
+function pasoListo({ caja, p, ck, enProduccion }) {
+  const n = `${p.serie}-${String((p.secuenciales['01'] || 0) + 1).padStart(9, '0')}`;
+  caja.innerHTML = `<p class="tenue texto-ayuda">${enProduccion ? `<b>${h(p.nombre)}</b> ya puede emitir facturas reales. La próxima será la <span class="mono">${n}</span>.` : `<b>${h(p.nombre)}</b> todavía está en pruebas: lo que emitas no tiene validez tributaria. ${enlacePaso('produccion', 'Pasar a producción')}`}</p>
+    <ul class="lista-ayuda inicio-despues">
+      ${ck.smtp ? '' : `<li>Las facturas no salen por correo todavía. ${enlacePaso('correo', 'Configurar el correo')}</li>`}
+      <li>Guarda tus <a href="#/productos">productos y servicios</a> para no escribirlos en cada factura.</li>
+      <li>Respalda la carpeta de datos: ahí están tus facturas y tu firma.</li>
+    </ul>
+    <div class="fila-acciones"><a class="btn" href="#/panel">Ir al panel</a><a class="btn btn-primario" href="#/nueva">${ic('mas')}Nueva factura</a></div>`;
+}
 
 // ================= Configuración =================
 // Admin: Perfiles · Correo (SMTP compartido) · Usuarios · Cuenta.  Facturador: solo "Mi cuenta".
@@ -1570,9 +1844,7 @@ async function tabCorreo(cuerpo) {
     <div class="card card-pad">
       <h2 class="card-titulo">Servidor de salida</h2>
       <p class="tenue texto-ayuda">Un solo buzón para todos los perfiles. Cada perfil aparece con su propio nombre de remitente.</p>
-      <p class="rotulo" id="sm-prov">Rellenar con los datos de:</p>
-      <div class="chips" role="group" aria-labelledby="sm-prov">${Object.entries({ hostinger: 'Hostinger', workspace: 'Google Workspace', m365: 'Microsoft 365', zoho: 'Zoho', ses: 'Amazon SES', brevo: 'Brevo', cpanel: 'cPanel' }).map(([k, n]) => `<button class="chip" data-preset="${k}" type="button" aria-pressed="false">${n}</button>`).join('')}</div>
-      <div id="nota-preset" role="status"></div>
+      ${chipsSmtp()}
       <form id="f-smtp" class="form-grid espacio-arriba" novalidate>
         ${campo('c8', 'host', 'Servidor SMTP', 'placeholder="smtp.gmail.com"')}
         ${campo('c4', 'port', 'Puerto', 'type="number"')}
@@ -1598,14 +1870,7 @@ async function tabCorreo(cuerpo) {
       </dl>
     </div></div>`;
   const f = $('#f-smtp');
-  $$('[data-preset]', cuerpo).forEach(b => b.addEventListener('click', () => {
-    const pr = PRESETS_SMTP[b.dataset.preset];
-    const dominio = (f.user.value.split('@')[1] || '').trim();
-    f.host.value = pr.host.includes('{dominio}') ? (dominio ? pr.host.replace('{dominio}', dominio) : '') : pr.host;
-    f.port.value = pr.port; f.secure.checked = pr.secure;
-    $$('[data-preset]', cuerpo).forEach(x => { x.classList.toggle('activo', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-    $('#nota-preset').innerHTML = `<div class="aviso info">${ic('info')}<span>${h(pr.nota)}</span></div>`;
-  }));
+  enlazarPresets(cuerpo, f);
   const leerSmtp = () => { const d = Object.fromEntries(new FormData(f)); d.secure = f.secure.checked; d.envioAutomatico = f.envioAutomatico.checked; return d; };
   $('#g-smtp').addEventListener('click', async ev => {
     const btn = ev.currentTarget; ocupado(btn, true, 'Guardando…');

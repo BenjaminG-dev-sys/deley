@@ -199,3 +199,32 @@ test('la guía de la API se abre desde la app', async () => {
   assert.match(r.tipo, /text\/plain; charset=utf-8/i);
   assert.match(r.datos.toString(), /POST \/facturas/);
 });
+
+test('la prueba de correo de la guía no guarda datos que no funcionan', async () => {
+  const antes = (await pedir('GET', '/api/config')).datos;
+  const r = await pedir('POST', '/api/config/smtp/probar', { cuerpo: { para: 'ana@ejemplo.com', smtp: { host: '127.0.0.1', port: 2, user: 'otro@ejemplo.com', pass: 'y' } } });
+  assert.equal(r.status, 400);
+  assert.deepEqual((await pedir('GET', '/api/config')).datos, antes);
+});
+
+test('al pasar a producción, lo emitido en pruebas no cuenta como venta ni admite notas de crédito', async () => {
+  const prueba = () => pedir('POST', `/api/perfiles/${perfil.id}/factura-prueba`);
+  const f = (await prueba()).datos;
+  assert.equal(f.estado, 'AUTORIZADO');
+  assert.equal(f.ambiente, '1');
+  const antes = (await pedir('GET', '/api/panel')).datos;
+  assert.ok(antes.ventasMes > 0 && antes.checklist.prueba);
+  assert.equal((await pedir('GET', `/api/perfiles/${perfil.id}`)).datos.serieEnProduccion, false);
+
+  await pedir('PUT', `/api/perfiles/${perfil.id}`, { cuerpo: { emisor: { ambiente: '2' }, secuenciales: { '01': 0, '04': 0 } } });
+  const despues = (await pedir('GET', '/api/panel')).datos;
+  assert.equal(despues.ventasMes, 0);
+  assert.equal(despues.porResolver.total, 0);
+  const emitidos = (await pedir('GET', '/api/comprobantes')).datos.length;
+  const real = await prueba();
+  assert.equal(real.status, 400);
+  assert.match(real.datos.error, /ya está en producción/);
+  const nota = await pedir('POST', '/api/notas-credito', { cuerpo: { facturaId: f.id, items: [{ indice: 0, cantidad: 1 }], motivo: 'Prueba' } });
+  assert.match(nota.datos.error, /otro ambiente/);
+  assert.equal((await pedir('GET', '/api/comprobantes')).datos.length, emitidos);
+});

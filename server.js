@@ -280,6 +280,7 @@ app.get('/api/perfiles/:id', ruta(async req => {
     r.usuariosLista = db.cargar().usuarios.filter(u => u.rol === 'facturador' && u.perfilId === p.id).map(u => ({ usuario: u.usuario, creado: u.creado }));
     const { fromEmail, user } = db.cargar().config.smtp;
     r.buzonSalida = fromEmail || user || '';
+    r.serieEnProduccion = db.cargar().comprobantes.some(c => c.ambiente === '2' && c.emisor.ruc === p.emisor.ruc && c.estab === p.emisor.estab && c.ptoEmi === p.emisor.ptoEmi);
   }
   return r;
 }));
@@ -339,6 +340,17 @@ app.get('/api/perfiles/:id/vista-previa', ruta(async (req, res) => {
   res.end(pdf);
 }));
 
+// Para la guía de inicio: una factura mínima que solo puede salir en el ambiente de pruebas.
+app.post('/api/perfiles/:id/factura-prueba', soloAdmin, ruta(async req => {
+  const p = perfiles.obtener(req.params.id);
+  if (p.emisor.ambiente === '2') throw new Error('Este negocio ya está en producción: una factura de prueba sería real.');
+  return emision.emitirFactura({
+    cliente: { tipoId: '07' },
+    items: [{ codigo: 'PRUEBA', descripcion: 'Factura de prueba', cantidad: 1, precio: 1, iva: '4' }],
+    formaPago: '01'
+  }, p.id);
+}));
+
 // ---------- Llaves de la API (admin) ----------
 app.get('/api/perfiles/:id/llaves', soloAdmin, ruta(async req => llaves.lista(perfiles.obtener(req.params.id).id)));
 
@@ -362,25 +374,24 @@ function configPublica() {
 
 app.get('/api/config', soloAdmin, (req, res) => res.json(configPublica()));
 
+function aplicarSmtp(s, smtp = {}) {
+  for (const k of ['host', 'user', 'fromName', 'fromEmail', 'replyTo', 'bcc']) if (smtp[k] !== undefined) s[k] = limpiar(smtp[k], 300);
+  if (smtp.port !== undefined) s.port = Number(smtp.port) || 465;
+  if (smtp.secure !== undefined) s.secure = !!smtp.secure;
+  if (smtp.envioAutomatico !== undefined) s.envioAutomatico = !!smtp.envioAutomatico;
+  if (smtp.pass) s.pass = String(smtp.pass);
+  return s;
+}
+
 app.put('/api/config', soloAdmin, ruta(async req => {
-  const base = db.cargar();
-  const { smtp } = req.body;
-  if (smtp) {
-    const s = base.config.smtp;
-    for (const k of ['host', 'user', 'fromName', 'fromEmail', 'replyTo', 'bcc']) if (smtp[k] !== undefined) s[k] = limpiar(smtp[k], 300);
-    if (smtp.port !== undefined) s.port = Number(smtp.port) || 465;
-    if (smtp.secure !== undefined) s.secure = !!smtp.secure;
-    if (smtp.envioAutomatico !== undefined) s.envioAutomatico = !!smtp.envioAutomatico;
-    if (smtp.pass) s.pass = String(smtp.pass);
-  }
+  aplicarSmtp(db.cargar().config.smtp, req.body.smtp);
   await db.guardar();
   return configPublica();
 }));
 
-app.post('/api/config/smtp/probar', soloAdmin, ruta(async req => {
-  const base = db.cargar();
-  return probarSmtp(base.config.smtp, limpiar(req.body.para));
-}));
+// Con `smtp` prueba esos datos sin guardarlos; sin él, prueba lo guardado.
+app.post('/api/config/smtp/probar', soloAdmin, ruta(async req =>
+  probarSmtp(aplicarSmtp({ ...db.cargar().config.smtp }, req.body.smtp), limpiar(req.body.para))));
 
 // ---------- Clientes y productos (compartidos por todos los perfiles) ----------
 function crud(nombre, normalizar) {
@@ -540,7 +551,9 @@ app.get('/api/panel', (req, res) => {
   const propios = base.comprobantes.filter(c => c.perfilId === p.id);
   const ahora = new Date();
   const mesActual = fechaISOLocal(ahora).slice(0, 7);
-  const aut = propios.filter(c => c.estado === 'AUTORIZADO');
+  // Al pasar a producción, las facturas de prueba dejan de contar como ventas y como pendientes.
+  const delAmbiente = propios.filter(c => c.ambiente === (p.emisor.ambiente === '2' ? '2' : '1'));
+  const aut = delAmbiente.filter(c => c.estado === 'AUTORIZADO');
   const neto = c => (c.tipo === '04' ? -1 : 1) * c.calc.totales.total;
   const ivaNeto = c => (c.tipo === '04' ? -1 : 1) * c.calc.totales.iva;
   const delMes = aut.filter(c => fechaISOLocal(new Date(c.fechaEmision)).startsWith(mesActual));
@@ -551,7 +564,7 @@ app.get('/api/panel', (req, res) => {
     meses.push({ mes: k, total: r2(aut.filter(c => fechaISOLocal(new Date(c.fechaEmision)).startsWith(k)).reduce((s, c) => s + neto(c), 0)) });
   }
   // Lo que exige una acción: atascado en el SRI, rechazado o autorizado sin que saliera el correo.
-  const porResolver = propios.filter(c => c.estado !== 'AUTORIZADO' || (c.correo && !c.correo.enviado));
+  const porResolver = delAmbiente.filter(c => c.estado !== 'AUTORIZADO' || (c.correo && !c.correo.enviado));
   const smtp = base.config.smtp;
   res.json({
     ventasMes: r2(delMes.reduce((s, c) => s + neto(c), 0)),
@@ -565,6 +578,7 @@ app.get('/api/panel', (req, res) => {
       firma: !!p.firma.archivo,
       firmaVence: p.firma.validoHasta || '',
       smtp: !!smtp.host && !!smtp.user && !!smtp.pass,
+      prueba: propios.some(c => c.estado === 'AUTORIZADO'),
       ambiente: p.emisor.ambiente
     }
   });
