@@ -1,7 +1,18 @@
 <p align="center"><img src="public/img/logo.svg" width="88" alt=""></p>
 <h1 align="center">DeLey</h1>
 <p align="center">Facturador electrónico para el SRI de Ecuador. Open source, en tu propio servidor y con la marca de tu negocio.</p>
-<p align="center"><a href="https://deley.integroecuador.dev"><b>Probar la demo en línea</b></a></p>
+<p align="center">
+  <a href="https://github.com/BenjaminG-dev-sys/deley/actions/workflows/pruebas.yml"><img src="https://github.com/BenjaminG-dev-sys/deley/actions/workflows/pruebas.yml/badge.svg?branch=main" alt="Estado de las pruebas"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-0B5D4B" alt="Licencia MIT"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/colaboraciones-bienvenidas-F4C430" alt="Colaboraciones bienvenidas"></a>
+</p>
+<p align="center">
+  <a href="https://deley.integroecuador.dev"><b>Probar la demo</b></a> ·
+  <a href="docs/INSTALACION.md">Instalación</a> ·
+  <a href="docs/API.md">API</a> ·
+  <a href="docs/HOJA-DE-RUTA.md">Hoja de ruta</a> ·
+  <a href="CONTRIBUTING.md">Colaborar</a>
+</p>
 
 [![Panel de DeLey con la marca de una panadería ficticia](docs/img/panel.jpg)](https://deley.integroecuador.dev)
 
@@ -16,6 +27,21 @@ DeLey hace con las facturas electrónicas lo que antes hacías a mano en el talo
 - **Reintentos:** si el SRI no responde, el comprobante queda pendiente y se vuelve a intentar cada 2 minutos hasta por 72 horas.
 - **Varios negocios** en una instalación, cada uno con su RUC, firma, numeración y usuarios.
 - Clientes, productos, panel de ventas e historial.
+
+## Capturas
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/img/nueva-factura.jpg" alt="Formulario de una factura con el cliente, el detalle y el total calculado"><br><b>Emite una factura.</b> El total y el IVA se calculan mientras escribes.</td>
+    <td width="50%" valign="top"><img src="docs/img/marca.jpg" alt="Configuración del nombre y los colores del negocio, con la vista previa del PDF al lado"><br><b>Ponle tu marca.</b> Cambia los colores y el logo, y mira el PDF al lado.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/img/factura-pdf.jpg" alt="PDF de una factura con los colores del negocio, el código de barras y la clave de acceso"><br><b>Lo que recibe tu cliente.</b> El PDF (RIDE) sale con tu marca, no con la de DeLey.</td>
+    <td width="50%" valign="top"><img src="docs/img/telefono.webp" alt="DeLey en un teléfono: una factura nueva y la lista de comprobantes"><br><b>También desde el teléfono.</b> Las mismas pantallas, adaptadas.</td>
+  </tr>
+</table>
+
+El negocio, el cliente y las facturas de las capturas son ficticios.
 
 ## Pruébalo ahora
 
@@ -83,6 +109,19 @@ curl -X POST http://localhost:3000/api/v1/facturas \
 ```
 
 Si repites la misma `referencia`, recibes la factura que ya existe en lugar de una duplicada. Todos los campos están en la [documentación de la API](docs/API.md). Para sumarlo a tu proyecto, mira [cómo integrarlo](docs/INTEGRAR.md) y los [ejemplos](ejemplos) en JavaScript y Python.
+
+## Tecnologías
+
+| Tecnología | Para qué se usa |
+|---|---|
+| <img src="https://img.shields.io/badge/Node.js%2022%2B-417E38?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 22+"> | El servidor. No hay nada que compilar. |
+| <img src="https://img.shields.io/badge/Express%205-222222?style=flat-square&logo=express&logoColor=white" alt="Express 5"> | Las rutas de la app y de la API. |
+| <img src="https://img.shields.io/badge/HTML5-C63D17?style=flat-square&logo=html5&logoColor=white" alt="HTML5"> <img src="https://img.shields.io/badge/CSS-663399?style=flat-square&logo=css&logoColor=white" alt="CSS"> <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="JavaScript"> | La interfaz, sin framework. |
+| <img src="https://img.shields.io/badge/Docker-1D63ED?style=flat-square&logo=docker&logoColor=white" alt="Docker"> | Instalarlo con un comando. Es opcional. |
+| <img src="https://img.shields.io/badge/Caddy-1F7A3D?style=flat-square&logo=caddy&logoColor=white" alt="Caddy"> | HTTPS automático con tu dominio. Es opcional. |
+| <img src="https://img.shields.io/badge/GitHub%20Actions-1F6FEB?style=flat-square&logo=githubactions&logoColor=white" alt="GitHub Actions"> | Las pruebas de cada cambio y la publicación de versiones. |
+
+La firma usa [ec-sri-invoice-signer](https://github.com/bryancalisto/ec-sri-invoice-signer) y [node-forge](https://github.com/digitalbazaar/forge); el PDF, [PDFKit](https://pdfkit.org) y [bwip-js](https://github.com/metafloor/bwip-js); el correo, [Nodemailer](https://nodemailer.com), y las respuestas del SRI se leen con [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser). Los datos se guardan en archivos dentro de `data/`, así que no necesitas una base de datos aparte.
 
 ## Qué no hace todavía
 
