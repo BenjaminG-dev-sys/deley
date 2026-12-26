@@ -19,7 +19,7 @@ gh label create pregunta --color 5F6E69 --description "Ayuda para instalar o usa
 gh label create "para empezar" --color F4C430 --description "Bueno como primera colaboración"
 ```
 
-Luego cambia `DUENO` por tu cuenta en `docs/INTEGRAR.md` y `docs/INSTALACION.md`, y abre un issue por cada punto de la [hoja de ruta](HOJA-DE-RUTA.md) que quieras ofrecer.
+Luego abre un issue por cada punto de la [hoja de ruta](HOJA-DE-RUTA.md) que quieras ofrecer.
 
 ## Cada semana
 

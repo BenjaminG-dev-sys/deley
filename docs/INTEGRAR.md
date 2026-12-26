@@ -12,7 +12,7 @@ Hay tres formas, de la más simple a la más comprometida.
 
 No copies el código de DeLey dentro del tuyo: córrelo al lado y háblale por HTTP. Así puedes actualizar cada uno por separado, y tu firma electrónica queda fuera de tu aplicación.
 
-Si tu proyecto ya usa Docker Compose, agrega el servicio. Cambia `DUENO` por la cuenta de GitHub donde está el repositorio:
+Si tu proyecto ya usa Docker Compose, agrega el servicio:
 
 ```yaml
 services:
@@ -23,7 +23,7 @@ services:
       DELEY_LLAVE: ${DELEY_LLAVE}
 
   deley:
-    image: ghcr.io/DUENO/deley:1
+    image: ghcr.io/benjaming-dev-sys/deley:1
     restart: unless-stopped
     ports:
       - "127.0.0.1:3000:3000"   # para entrar a la pantalla
@@ -65,7 +65,7 @@ La licencia MIT te deja cambiarlo todo, también para venderlo. Solo conserva el
 - Trae las mejoras de vez en cuando:
 
   ```bash
-  git remote add original https://github.com/DUENO/deley.git
+  git remote add original https://github.com/benjaming-dev-sys/deley.git
   git fetch original
   git merge original/main
   npm ci && npm test

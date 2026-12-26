@@ -48,12 +48,12 @@ Con `iniciar.bat` (Windows) o `npm start` la app queda en http://localhost:3000.
 
 ## Sin descargar el código
 
-Cada versión se publica también como imagen de Docker, para procesadores amd64 y arm64. Cambia `DUENO` por la cuenta de GitHub donde está el repositorio:
+Cada versión se publica también como imagen de Docker, para procesadores amd64 y arm64:
 
 ```bash
 docker run -d --name deley --restart unless-stopped \
   -p 127.0.0.1:3000:3000 -v deley:/data \
-  ghcr.io/DUENO/deley:1
+  ghcr.io/benjaming-dev-sys/deley:1
 ```
 
 ## En un servicio de hosting
