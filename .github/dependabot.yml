@@ -4,7 +4,10 @@ updates:
     directory: /
     schedule: { interval: monthly }
     groups:
-      menores: { update-types: [minor, patch] }
+      menores: { update-types: [minor, patch], exclude-patterns: [ec-sri-invoice-signer] }
+    ignore:
+      # Pide Node 24.18 o superior y DeLey funciona desde Node 22.
+      - { dependency-name: ec-sri-invoice-signer, versions: ["1.8.3"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }

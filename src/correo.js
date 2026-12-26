@@ -34,7 +34,9 @@ function transporte(smtp) {
 // "Marca 1" <facturacion@dominio>, "Marca 2" <facturacion@dominio>, …
 function remitente(smtp, emisor, perfil) {
   const nombre = perfil?.correo?.nombreRemitente || emisor?.nombreComercial || emisor?.razonSocial || smtp.fromName || 'Facturación';
-  return `"${nombre.replace(/"/g, '')}" <${smtp.fromEmail || smtp.user}>`;
+  const address = smtp.fromEmail || smtp.user;
+  if (destinatarios(address)[0] !== address) throw new Error('Falta la dirección que verán tus clientes. Escribe un correo completo en Correo remitente.');
+  return { name: nombre.replace(/"/g, ''), address };
 }
 
 // Los errores de red llegan en inglés y con jerga; el dueño del negocio necesita saber qué revisar.

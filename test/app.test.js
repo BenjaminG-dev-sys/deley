@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -205,6 +206,35 @@ test('la prueba de correo de la guía no guarda datos que no funcionan', async (
   const r = await pedir('POST', '/api/config/smtp/probar', { cuerpo: { para: 'ana@ejemplo.com', smtp: { host: '127.0.0.1', port: 2, user: 'otro@ejemplo.com', pass: 'y' } } });
   assert.equal(r.status, 400);
   assert.deepEqual((await pedir('GET', '/api/config')).datos, antes);
+});
+
+test('el correo sale con el nombre del negocio y exige una dirección de remitente válida', async () => {
+  let recibido = '';
+  const buzon = net.createServer(s => {
+    let datos = false;
+    s.write('220 listo\r\n');
+    s.on('data', d => {
+      recibido += d;
+      if (datos) { if (recibido.endsWith('\r\n.\r\n')) { datos = false; s.write('250 ok\r\n'); } return; }
+      const orden = String(d).slice(0, 4).toUpperCase();
+      datos = orden === 'DATA';
+      s.write({ EHLO: '250-listo\r\n250 AUTH PLAIN\r\n', AUTH: '235 ok\r\n', DATA: '354 sigue\r\n', QUIT: '221 adiós\r\n' }[orden] || '250 ok\r\n');
+    });
+    s.on('error', () => {});
+  });
+  await new Promise(r => buzon.listen(0, '127.0.0.1', r));
+  const probar = smtp => pedir('POST', '/api/config/smtp/probar', { cuerpo: { para: 'ana@ejemplo.com', smtp: { host: '127.0.0.1', port: buzon.address().port, secure: false, pass: 'x', fromName: 'Tienda\\', ...smtp } } });
+  try {
+    assert.equal((await probar({ user: 'usuario', fromEmail: 'caja@ejemplo.com' })).status, 200);
+    assert.match(recibido, /MAIL FROM:<caja@ejemplo\.com>/);
+    assert.match(recibido, /RCPT TO:<ana@ejemplo\.com>/);
+    assert.ok(recibido.includes('From: "Tienda\\\\" <caja@ejemplo.com>'));
+    const sinRemitente = await probar({ user: 'usuario', fromEmail: '' });
+    assert.equal(sinRemitente.status, 400);
+    assert.match(sinRemitente.datos.error, /Correo remitente/);
+  } finally {
+    buzon.close();
+  }
 });
 
 test('al pasar a producción, lo emitido en pruebas no cuenta como venta ni admite notas de crédito', async () => {
