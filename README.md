@@ -1,8 +1,9 @@
 <p align="center"><img src="public/img/logo.svg" width="88" alt=""></p>
 <h1 align="center">DeLey</h1>
 <p align="center">Facturador electrónico para el SRI de Ecuador. Open source, en tu propio servidor y con la marca de tu negocio.</p>
+<p align="center"><a href="https://deley.integroecuador.dev"><b>Probar la demo en línea</b></a></p>
 
-![Panel de DeLey con la marca de una panadería ficticia](docs/img/panel.jpg)
+[![Panel de DeLey con la marca de una panadería ficticia](docs/img/panel.jpg)](https://deley.integroecuador.dev)
 
 DeLey hace con las facturas electrónicas lo que antes hacías a mano en el talonario: arma el XML, lo firma, lo envía al SRI y le manda el PDF a tu cliente. No tiene mensualidad ni límite de facturas.
 
@@ -16,16 +17,26 @@ DeLey hace con las facturas electrónicas lo que antes hacías a mano en el talo
 - **Varios negocios** en una instalación, cada uno con su RUC, firma, numeración y usuarios.
 - Clientes, productos, panel de ventas e historial.
 
-## Pruébalo en un minuto
+## Pruébalo ahora
 
-Necesitas [Node.js](https://nodejs.org) 22 o superior.
+Abre **[deley.integroecuador.dev](https://deley.integroecuador.dev)**. Entras directo, sin instalar nada ni crear una cuenta.
+
+1. En **Nueva factura**, toca **Consumidor final**, agrega un producto y emítela.
+2. Abre el PDF y descarga el XML firmado.
+3. En **Configuración → Perfiles**, cambia el logo y los colores, y mira cómo queda la factura.
+
+El negocio es ficticio y el SRI es simulado: nada de lo que emitas tiene validez tributaria. Lo que escribas se queda en tu navegador y puedes borrarlo con **Reiniciar demo**. La demo no envía correos ni acepta firmas `.p12`, y su API no recibe pedidos desde otros sistemas; para eso, úsala en tu equipo.
+
+### En tu equipo
+
+Necesitas [Node.js](https://nodejs.org) 22 o superior. Descarga el código y ejecuta:
 
 ```bash
 npm install
 npm run demo
 ```
 
-Abre http://localhost:3000 y entra con `demo` / `demo-deley`. La demo usa un negocio ficticio y un SRI simulado: puedes emitir lo que quieras sin RUC ni firma.
+Abre http://localhost:3000 y entra con `demo` / `demo-deley`. Usa el mismo negocio ficticio y el SRI simulado, sin RUC ni firma. Los datos se borran al cerrarla.
 
 ## Instálalo para tu negocio
 
