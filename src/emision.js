@@ -6,7 +6,7 @@ const { firmar } = require('./firma');
 const sri = require('./sri');
 const { generarRIDE } = require('./ride');
 const correo = require('./correo');
-const { uid, pad, r2, limpiar, validarIdentificacion, errorCampo, fechaHora, fechaSRI } = require('./util');
+const { uid, pad, r2, r6, limpiar, validarIdentificacion, errorCampo, fechaHora, fechaSRI } = require('./util');
 const { LIMITE_CONSUMIDOR_FINAL, FORMAS_PAGO } = require('./catalogos');
 const perfiles = require('./perfiles');
 
@@ -148,6 +148,18 @@ async function emitirFactura(datos, perfilId, { referencia } = {}) {
   return procesar(c.id);
 }
 
+// Cuánto de una línea de la factura ya acreditó una nota de crédito anterior.
+// Las notas nuevas guardan el índice de cada línea; las anteriores a este cambio
+// se comparan por código, descripción y precio.
+function cantidadAcreditada(nc, orig, indice) {
+  if (Array.isArray(nc.docModificado?.lineas)) {
+    return nc.docModificado.lineas.filter(l => l.indice === indice).reduce((s, l) => s + l.cantidad, 0);
+  }
+  return nc.calc.items
+    .filter(it => it.codigo === orig.codigo && it.descripcion === orig.descripcion && it.precio === orig.precio)
+    .reduce((s, it) => s + it.cantidad, 0);
+}
+
 async function emitirNotaCredito({ facturaId, items, motivo }, perfilPermitido, { referencia } = {}) {
   const base = db.cargar();
   const fac = base.comprobantes.find(x => x.id === facturaId && x.tipo === '01');
@@ -156,23 +168,31 @@ async function emitirNotaCredito({ facturaId, items, motivo }, perfilPermitido, 
   if (fac.estado !== 'AUTORIZADO') throw new Error('Solo se pueden emitir notas de crédito sobre facturas autorizadas.');
   if (fac.ambiente !== (perfil.emisor.ambiente === '2' ? '2' : '1')) throw new Error('Esta factura se emitió en otro ambiente del SRI, así que no admite una nota de crédito.');
   if (!limpiar(motivo)) throw errorCampo('motivo', 'Indica el motivo de la nota de crédito.');
-  const lineas = (items || []).map(i => {
-    const orig = fac.calc.items[i.indice];
-    if (!orig) return null;
-    const cant = Math.min(Number(i.cantidad) || 0, orig.cantidad);
-    if (cant <= 0) return null;
+  const previas = base.comprobantes.filter(x => x.tipo === '04' && x.docModificado?.id === fac.id && !['DEVUELTA', 'NO AUTORIZADO'].includes(x.estado));
+  const disponible = fac.calc.items.map((orig, indice) => r6(orig.cantidad - previas.reduce((s, nc) => s + cantidadAcreditada(nc, orig, indice), 0)));
+  const pedidas = new Map();
+  for (const i of items || []) {
+    const indice = Number(i.indice);
+    if (!fac.calc.items[indice] || !(Number(i.cantidad) > 0)) continue;
+    pedidas.set(indice, r6((pedidas.get(indice) || 0) + Number(i.cantidad)));
+  }
+  const origen = [];
+  const lineas = [...pedidas].map(([indice, pedida]) => {
+    const orig = fac.calc.items[indice];
+    const cant = Math.min(pedida, disponible[indice]);
+    if (cant <= 0) throw errorCampo('cantidad', `"${orig.descripcion}" ya se acreditó por completo en otra nota de crédito.`);
+    if (pedida > disponible[indice]) throw errorCampo('cantidad', `De "${orig.descripcion}" solo quedan ${disponible[indice]} por acreditar.`);
     const prop = cant / orig.cantidad;
+    origen.push({ indice, cantidad: cant });
     return { codigo: orig.codigo, codigoAux: orig.codigoAux, descripcion: orig.descripcion, cantidad: cant, precio: orig.precio, descuento: r2(orig.descuento * prop), iva: orig.iva };
-  }).filter(Boolean);
+  });
   if (!lineas.length) throw new Error('Selecciona al menos un ítem a devolver o anular.');
   const c = armarBorrador({ cliente: fac.cliente, items: lineas }, '04', perfil);
-  const acreditado = base.comprobantes
-    .filter(x => x.tipo === '04' && x.docModificado?.id === fac.id && !['DEVUELTA', 'NO AUTORIZADO'].includes(x.estado))
-    .reduce((s, x) => s + x.calc.totales.total, 0);
+  const acreditado = previas.reduce((s, x) => s + x.calc.totales.total, 0);
   if (r2(acreditado + c.calc.totales.total) > fac.calc.totales.total) {
     throw new Error(`La nota de crédito supera el saldo de la factura (disponible: $${r2(fac.calc.totales.total - acreditado).toFixed(2)}).`);
   }
-  c.docModificado = { id: fac.id, numero: fac.numero, fecha: fechaSRI(new Date(fac.fechaEmision)) };
+  c.docModificado = { id: fac.id, numero: fac.numero, fecha: fechaSRI(new Date(fac.fechaEmision)), lineas: origen };
   c.motivo = limpiar(motivo, 300);
   if (referencia) c.referencia = referencia;
   asignarNumero(c);
