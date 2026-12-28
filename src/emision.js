@@ -172,16 +172,17 @@ async function emitirNotaCredito({ facturaId, items, motivo }, perfilPermitido, 
   const disponible = fac.calc.items.map((orig, indice) => r6(orig.cantidad - previas.reduce((s, nc) => s + cantidadAcreditada(nc, orig, indice), 0)));
   const pedidas = new Map();
   for (const i of items || []) {
+    // Se valida el índice tal como llega: Number(null) daría 0 y acreditaría la primera línea.
+    if (!fac.calc.items[i.indice] || !(Number(i.cantidad) > 0)) continue;
     const indice = Number(i.indice);
-    if (!fac.calc.items[indice] || !(Number(i.cantidad) > 0)) continue;
     pedidas.set(indice, r6((pedidas.get(indice) || 0) + Number(i.cantidad)));
   }
   const origen = [];
   const lineas = [...pedidas].map(([indice, pedida]) => {
     const orig = fac.calc.items[indice];
     const cant = Math.min(pedida, disponible[indice]);
-    if (cant <= 0) throw errorCampo('cantidad', `"${orig.descripcion}" ya se acreditó por completo en otra nota de crédito.`);
-    if (pedida > disponible[indice]) throw errorCampo('cantidad', `De "${orig.descripcion}" solo quedan ${disponible[indice]} por acreditar.`);
+    if (cant <= 0) throw new Error(`"${orig.descripcion}" ya se acreditó por completo en otra nota de crédito.`);
+    if (pedida > disponible[indice]) throw new Error(`De "${orig.descripcion}" solo quedan ${disponible[indice]} por acreditar.`);
     const prop = cant / orig.cantidad;
     origen.push({ indice, cantidad: cant });
     return { codigo: orig.codigo, codigoAux: orig.codigoAux, descripcion: orig.descripcion, cantidad: cant, precio: orig.precio, descuento: r2(orig.descuento * prop), iva: orig.iva };

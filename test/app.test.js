@@ -129,6 +129,10 @@ test('una nota de crédito no acredita otra vez lo que ya se acreditó', async (
   const repetida = await v1('POST', '/notas-credito', { facturaId: fac.id, motivo: 'Línea repetida', items: [{ indice: 1, cantidad: 1 }, { indice: 1, cantidad: 1 }] });
   assert.equal(repetida.status, 400);
   assert.match(repetida.datos.error, /solo quedan 1/);
+  for (const indice of [null, '', true, 5]) {
+    const mal = await v1('POST', '/notas-credito', { facturaId: fac.id, motivo: 'Índice inválido', items: [{ indice, cantidad: 1 }] });
+    assert.equal(mal.status, 400, JSON.stringify(indice));
+  }
   const nc2 = await v1('POST', '/notas-credito', { facturaId: fac.id, motivo: 'Devolución de B', items: [{ indice: 1, cantidad: 1 }] });
   assert.equal(nc2.status, 201);
   assert.equal(nc2.datos.total, 11.5);
