@@ -115,6 +115,32 @@ test('la nota de crédito acredita la factura completa y no permite pasarse', as
   assert.equal((await v1('POST', '/notas-credito', { facturaId: fac.id, motivo: 'Otra' })).status, 400);
 });
 
+test('una nota de crédito no acredita otra vez lo que ya se acreditó', async () => {
+  const pedido = { ...PEDIDO, referencia: 'pedido-nc-parcial', items: [
+    { codigo: 'A1', descripcion: 'Producto A', cantidad: 1, precio: 10, iva: '4' },
+    { codigo: 'B1', descripcion: 'Producto B', cantidad: 1, precio: 10, iva: '4' }
+  ] };
+  const fac = (await v1('POST', '/facturas', pedido)).datos;
+  const nc1 = await v1('POST', '/notas-credito', { facturaId: fac.id, motivo: 'Devolución de A', items: [{ indice: 0, cantidad: 1 }] });
+  assert.equal(nc1.status, 201);
+  const otraVez = await v1('POST', '/notas-credito', { facturaId: fac.id, motivo: 'Devolución de A otra vez', items: [{ indice: 0, cantidad: 1 }] });
+  assert.equal(otraVez.status, 400);
+  assert.match(otraVez.datos.error, /ya se acreditó/);
+  const repetida = await v1('POST', '/notas-credito', { facturaId: fac.id, motivo: 'Línea repetida', items: [{ indice: 1, cantidad: 1 }, { indice: 1, cantidad: 1 }] });
+  assert.equal(repetida.status, 400);
+  assert.match(repetida.datos.error, /solo quedan 1/);
+  const nula = await v1('POST', '/notas-credito', { facturaId: fac.id, motivo: 'Ítem vacío', items: [null] });
+  assert.equal(nula.status, 400);
+  for (const indice of [null, '', true, 5, 'length', 'map', -1, 1.5, '1e0']) {
+    const mal = await v1('POST', '/notas-credito', { facturaId: fac.id, motivo: 'Índice inválido', items: [{ indice, cantidad: 1 }] });
+    assert.equal(mal.status, 400, JSON.stringify(indice));
+    assert.doesNotMatch(mal.datos.error, /undefined|Cannot read/, JSON.stringify(indice));
+  }
+  const nc2 = await v1('POST', '/notas-credito', { facturaId: fac.id, motivo: 'Devolución de B', items: [{ indice: 1, cantidad: 1 }] });
+  assert.equal(nc2.status, 201);
+  assert.equal(nc2.datos.total, 11.5);
+});
+
 test('si el SRI devuelve la factura se informa el motivo', async () => {
   sri.estado.devolver = { identificador: '35', mensaje: 'ARCHIVO NO CUMPLE ESTRUCTURA XML' };
   const r = await v1('POST', '/facturas', { ...PEDIDO, referencia: 'pedido-2' });
