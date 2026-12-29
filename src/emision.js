@@ -172,9 +172,11 @@ async function emitirNotaCredito({ facturaId, items, motivo }, perfilPermitido, 
   const disponible = fac.calc.items.map((orig, indice) => r6(orig.cantidad - previas.reduce((s, nc) => s + cantidadAcreditada(nc, orig, indice), 0)));
   const pedidas = new Map();
   for (const i of items || []) {
-    // Se valida el índice tal como llega: Number(null) daría 0 y acreditaría la primera línea.
-    if (!fac.calc.items[i.indice] || !(Number(i.cantidad) > 0)) continue;
-    const indice = Number(i.indice);
+    // Solo vale un número entero o un texto de dígitos: Number(null) daría 0 y acreditaría la primera
+    // línea, y textos como "length" pasarían por un ítem que no existe.
+    const valor = i?.indice;
+    const indice = typeof valor === 'number' || (typeof valor === 'string' && /^\d+$/.test(valor)) ? Number(valor) : NaN;
+    if (!Number.isInteger(indice) || !fac.calc.items[indice] || !(Number(i.cantidad) > 0)) continue;
     pedidas.set(indice, r6((pedidas.get(indice) || 0) + Number(i.cantidad)));
   }
   const origen = [];
